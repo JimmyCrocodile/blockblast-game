@@ -6,8 +6,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Конфигурация игры ---
     const BOARD_SIZE = 8;
     const PIECE_POOL_SIZE = 3;
-    const API_BASE_URL = 'http://localhost:3000/api'; // ИЗМЕНИ НА АДРЕС БЭКЕНДА ПРИ ДЕПЛОЕ
-    const LEADERBOARD_LIMIT = 10;
+
+
     const COMBO_SCORE_MULTIPLIER = 1.5;
     const LOCALSTORAGE_SOUND_KEY = 'blockblast_soundEnabled'; // Ключ для сохранения настройки звука
 
@@ -24,19 +24,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalRestartButton = document.getElementById('modal-restart-button');
     const dragCloneElement = document.getElementById('drag-clone');
     // Кнопки хедера
-    const leaderboardButton = document.getElementById('leaderboard-button');
+
     const settingsButton = document.getElementById('settings-button'); // Новая кнопка
     // Модальные окна
-    const leaderboardModal = document.getElementById('leaderboard-modal');
+
     const settingsModal = document.getElementById('settings-modal'); // Новое модальное окно
     // Элементы управления
-    const leaderboardListElement = document.getElementById('leaderboard-list');
-    const leaderboardCloseButton = document.getElementById('leaderboard-close-button');
+
+
     const settingsCloseButton = document.getElementById('settings-close-button'); // Кнопка закрытия настроек
     const soundToggleCheckbox = document.getElementById('sound-toggle-checkbox'); // Чекбокс звука
     const comboAnimationContainer = document.getElementById('combo-animation-container');
     // ПРОВЕРКА КЛЮЧЕВЫХ ЭЛЕМЕНТОВ
-    if (!boardElement || !piecePoolElement || !dragCloneElement || !currentScoreElement || !highScoreElement || !gameOverModal || !leaderboardModal || !settingsModal || !settingsButton || !soundToggleCheckbox ) {
+    if (!boardElement || !piecePoolElement || !dragCloneElement || !currentScoreElement || !highScoreElement || !gameOverModal || !settingsModal || !settingsButton || !soundToggleCheckbox ) {
         console.error("КРИТИЧЕСКАЯ ОШИБКА: Не найдены основные игровые элементы DOM!");
         alert("Ошибка загрузки игры: не найдены элементы интерфейса. Обновите страницу.");
         return;
@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let board = []; let currentScore = 0; let highScore = 0;
     let availablePieces = []; let draggedPiece = null; let draggedPieceElement = null;
     let dragStartOffset = { x: 0, y: 0 }; let isTouching = false; let touchIdentifier = null;
-    let telegramUser = null; let telegramInitData = null;
+
     // let lastGhostTarget = { row: -1, col: -1 }; // УДАЛЕНО (Призрак)
     let boardCellSize = { width: 0, height: 0 };
     let boardPadding = { top: 0, left: 0 };
@@ -91,23 +91,10 @@ document.addEventListener('DOMContentLoaded', () => {
         console.log("Вызов initGame (v7)...");
         initializeAudio(); // Инициализация звука и загрузка настроек
 
-        // --- Логика Telegram InitData ---
-        if (window.Telegram && window.Telegram.WebApp) {
-            window.Telegram.WebApp.ready();
-            telegramInitData = window.Telegram.WebApp.initData;
-            telegramUser = window.Telegram.WebApp.initDataUnsafe?.user;
-            if (telegramInitData && telegramUser) {
-                console.log("TG InitData получена. User:", telegramUser);
-                try {
-                    const response = await fetch(`${API_BASE_URL}/user/init`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: telegramInitData }) });
-                    if (response.status === 403) throw new Error(`Доступ запрещен (403). Невалидные данные initData.`);
-                    if (!response.ok) throw new Error(`Ошибка инициализации пользователя: ${response.status} ${response.statusText}`);
-                    const data = await response.json(); highScore = data.highScore || 0; if (data.username) telegramUser.username = data.username;
-                    console.log(`Иниц. ОК. Рекорд: ${highScore}`); updateHighScoreDisplay();
-                } catch (error) { console.error("Ошибка инициализации пользователя на бэкенде:", error); telegramInitData = null; telegramUser = null; highScore = 0; updateHighScoreDisplay(); }
-            } else { console.warn("Нет initData/user. Оффлайн."); telegramInitData = null; telegramUser = null; highScore = 0; updateHighScoreDisplay(); }
-        } else { console.warn("Нет SDK Telegram. Оффлайн."); telegramInitData = null; telegramUser = null; highScore = 0; updateHighScoreDisplay(); }
-        // --- Конец логики InitData ---
+        window.Telegram?.WebApp?.ready();
+        window.Telegram?.WebApp?.expand();
+        try { highScore = Math.max(0, Number(localStorage.getItem("blockblast_classic_best")) || 0); } catch {}
+        updateHighScoreDisplay();
 
         createBoard();
         calculateBoardMetrics();
@@ -121,9 +108,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Инициализация аудио: загрузка настроек, установка состояния чекбокса и обработчик взаимодействия
     function initializeAudio() {
         // Загрузка настройки звука из localStorage
-        const savedSoundSetting = localStorage.getItem(LOCALSTORAGE_SOUND_KEY);
+        let savedSoundSetting = null; try { savedSoundSetting = localStorage.getItem(LOCALSTORAGE_SOUND_KEY); } catch {}
         // Звук включен по умолчанию, если настройка не сохранена
-        isSoundEnabled = savedSoundSetting !== null ? JSON.parse(savedSoundSetting) : true;
+        isSoundEnabled = savedSoundSetting !== null ? savedSoundSetting !== 'false' : true;
         console.log(`Звук инициализирован. Сохраненная настройка: ${savedSoundSetting}, Текущее состояние: ${isSoundEnabled}`);
 
         // Установка состояния чекбокса в соответствии с загруженной настройкой
@@ -209,7 +196,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const firstCell = boardElement.querySelector('.cell'); if (firstCell) { boardCellSize.width = firstCell.offsetWidth; boardCellSize.height = firstCell.offsetHeight; } else { const approxSize = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell-size')) || 40; boardCellSize.width = approxSize; boardCellSize.height = approxSize; console.warn("Не удалось найти ячейку для измерения, используется приблизительный размер."); } const boardStyle = getComputedStyle(boardElement); boardPadding.top = parseFloat(boardStyle.paddingTop || '0'); boardPadding.left = parseFloat(boardStyle.paddingLeft || '0');
     }
     function resetGame() { /* ... без изменений, кроме удаления hidePieceGhost() ... */
-        console.log("Вызов resetGame..."); currentScore = 0; updateScoreDisplay(); updateFinalHighscoreDisplay(); gameOverModal.classList.add('hidden'); leaderboardModal.classList.add('hidden'); settingsModal.classList.add('hidden'); /* hidePieceGhost(); УДАЛЕНО */ board = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(0)); const cells = boardElement.querySelectorAll('.cell'); cells.forEach(cell => { cell.className = 'cell'; cell.removeAttribute('data-color'); }); clearPiecePool(); generateNewPieces(); if (!isAnyMovePossible()) { console.warn("Нет возможных ходов сразу после генерации! Повторная попытка..."); clearPiecePool(); generateNewPieces(); if (!isAnyMovePossible()) { console.error("КРИТИЧЕСКАЯ ОШИБКА: Нет ходов даже после второй генерации!"); alert("Невероятно! Нет доступных ходов. Пожалуйста, начните игру заново."); showGameOverModal(); } } resetPieceAppearance(); console.log("resetGame завершен.");
+        console.log("Вызов resetGame..."); currentScore = 0; updateScoreDisplay(); updateFinalHighscoreDisplay(); gameOverModal.classList.add('hidden'); settingsModal.classList.add('hidden'); /* hidePieceGhost(); УДАЛЕНО */ board = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(0)); const cells = boardElement.querySelectorAll('.cell'); cells.forEach(cell => { cell.className = 'cell'; cell.removeAttribute('data-color'); }); clearPiecePool(); generateNewPieces(); if (!isAnyMovePossible()) { console.warn("Нет возможных ходов сразу после генерации! Повторная попытка..."); clearPiecePool(); generateNewPieces(); if (!isAnyMovePossible()) { console.error("КРИТИЧЕСКАЯ ОШИБКА: Нет ходов даже после второй генерации!"); alert("Невероятно! Нет доступных ходов. Пожалуйста, начните игру заново."); showGameOverModal(); } } resetPieceAppearance(); console.log("resetGame завершен.");
     }
     function createBoard() { /* ... без изменений ... */
         console.log("Вызов createBoard..."); boardElement.innerHTML = ''; boardElement.style.setProperty('--board-size', BOARD_SIZE); for (let r = 0; r < BOARD_SIZE; r++) { for (let c = 0; c < BOARD_SIZE; c++) { const cell = document.createElement('div'); cell.classList.add('cell'); cell.dataset.row = r; cell.dataset.col = c; boardElement.appendChild(cell); } } boardElement.addEventListener('dragover', handleDragOver); boardElement.addEventListener('drop', handleDrop); boardElement.addEventListener('touchmove', handleTouchMove); boardElement.addEventListener('dragenter', handleDragEnterBoard); boardElement.addEventListener('dragleave', handleDragLeaveBoard); console.log("createBoard завершен.");
@@ -219,8 +206,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Обновленная функция: добавляем слушатели для Настроек
     function setupUIClickListeners() {
-        leaderboardButton.addEventListener('click', showLeaderboard);
-        leaderboardCloseButton.addEventListener('click', hideLeaderboard);
+
+
 
         settingsButton.addEventListener('click', showSettings); // Показ настроек
         settingsCloseButton.addEventListener('click', hideSettings); // Скрытие настроек
@@ -249,7 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
         playSound('place'); let blocksPlaced = 0; pieceData.shape.forEach(([dr, dc]) => { const r = startRow + dr; const c = startCol + dc; if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) { board[r][c] = pieceData.color; const cellElement = boardElement.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`); if (cellElement) { cellElement.className = 'cell filled'; cellElement.dataset.color = pieceData.color; } else { console.warn(`Не найдена ячейка DOM [${r}, ${c}] при размещении.`); } blocksPlaced++; } }); addScore(blocksPlaced);
     }
     function addScore(points) { /* ... без изменений ... */
-        currentScore += points; updateScoreDisplay(); if (currentScore > highScore) { highScore = currentScore; updateHighScoreDisplay(); updateFinalHighscoreDisplay(); }
+        currentScore += points; updateScoreDisplay(); if (currentScore > highScore) { highScore = currentScore; try { localStorage.setItem("blockblast_classic_best", String(highScore)); } catch {} updateHighScoreDisplay(); updateFinalHighscoreDisplay(); }
     }
     function checkAndClearLines() { /* ... без изменений ... */
         let linesClearedCount = 0; const rowsToClear = new Set(); const colsToClear = new Set(); for (let r = 0; r < BOARD_SIZE; r++) { if (board[r].every(cell => cell !== 0)) rowsToClear.add(r); } for (let c = 0; c < BOARD_SIZE; c++) { let colFull = true; for (let r = 0; r < BOARD_SIZE; r++) { if (board[r][c] === 0) { colFull = false; break; } } if (colFull) colsToClear.add(c); } const cellsToClearCoords = new Set(); rowsToClear.forEach(r => { for (let c = 0; c < BOARD_SIZE; c++) cellsToClearCoords.add(`${r}-${c}`); }); colsToClear.forEach(c => { for (let r = 0; r < BOARD_SIZE; r++) cellsToClearCoords.add(`${r}-${c}`); }); if (cellsToClearCoords.size > 0) { linesClearedCount = rowsToClear.size + colsToClear.size; console.log(`Очистка ${linesClearedCount} линий (${rowsToClear.size} строк, ${colsToClear.size} столбцов).`); cellsToClearCoords.forEach(coord => { const [r, c] = coord.split('-').map(Number); const cellElement = boardElement.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`); if (cellElement && board[r][c] !== 0) cellElement.classList.add('clearing'); }); if (linesClearedCount > 1) { playSound('combo'); showComboAnimation(linesClearedCount); } else if (linesClearedCount > 0) { playSound('clear'); } setTimeout(() => { cellsToClearCoords.forEach(coord => { const [r, c] = coord.split('-').map(Number); if (board[r][c] !== 0) { board[r][c] = 0; const cellElement = boardElement.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`); if (cellElement) { cellElement.className = 'cell'; cellElement.removeAttribute('data-color'); } } }); let scoreForLines = 0; const basePointsPerLine = BOARD_SIZE; if (linesClearedCount > 0) { for (let i = 1; i <= linesClearedCount; i++) scoreForLines += basePointsPerLine * i; if (linesClearedCount > 1) { scoreForLines = Math.round(scoreForLines * COMBO_SCORE_MULTIPLIER); console.log(`Комбо x${linesClearedCount}! Бонус x${COMBO_SCORE_MULTIPLIER}`); } console.log(`+${scoreForLines} очков за ${linesClearedCount} линии`); addScore(scoreForLines); } if (availablePieces.length === 0) generateNewPieces(); else { checkGameOver(); updatePieceAvailability(); } }, 350); } else { if (availablePieces.length === 0) generateNewPieces(); else { checkGameOver(); updatePieceAvailability(); } }
@@ -261,13 +248,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (availablePieces.length === 0) return true; for (const pieceData of availablePieces) { for (let r = 0; r < BOARD_SIZE; r++) { for (let c = 0; c < BOARD_SIZE; c++) { if (canPlacePiece(pieceData, r, c)) return true; } } } return false;
     }
     function checkGameOver() { /* ... без изменений, кроме удаления hidePieceGhost() ... */
-        if (!isAnyMovePossible()) { console.log("ИГРА ОКОНЧЕНА! Нет возможных ходов."); playSound('gameover'); showGameOverModal(); /* hidePieceGhost(); УДАЛЕНО */ updateFinalHighscoreDisplay(); if (telegramInitData && currentScore >= 0) submitScore(currentScore); else if (!telegramInitData) console.log("Оффлайн режим, счет не отправлен на сервер."); }
+        if (!isAnyMovePossible()) { console.log("ИГРА ОКОНЧЕНА! Нет возможных ходов."); playSound('gameover'); showGameOverModal(); /* hidePieceGhost(); УДАЛЕНО */ updateFinalHighscoreDisplay();  }
     }
     function showGameOverModal() { /* ... без изменений ... */
         finalScoreElement.textContent = currentScore; gameOverModal.classList.remove('hidden');
-    }
-    async function submitScore(score) { /* ... без изменений ... */
-        if (!telegramInitData) { console.warn("Попытка отправить счет без initData."); return; } console.log(`Отправка счета ${score} на сервер...`); try { const response = await fetch(`${API_BASE_URL}/score/submit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: telegramInitData, score: score }) }); if (response.status === 403) throw new Error(`Доступ запрещен (403). Невалидные данные initData.`); if (!response.ok) throw new Error(`Ошибка отправки счета: ${response.status} ${response.statusText}`); const result = await response.json(); console.log("Ответ сервера на отправку счета:", result); if (result.newHighScore !== undefined) { highScore = result.newHighScore; updateHighScoreDisplay(); updateFinalHighscoreDisplay(); } } catch (error) { console.error("Ошибка при отправке счета:", error); }
     }
     function updatePieceAvailability() { /* ... без изменений ... */
         piecePoolElement.querySelectorAll('.piece').forEach(pElement => { const instanceId = pElement.dataset.instanceId; const pieceData = availablePieces.find(p => p.instanceId === instanceId); if (!pieceData) return; let canPlaceThisPiece = false; for (let r = 0; r < BOARD_SIZE; r++) { for (let c = 0; c < BOARD_SIZE; c++) { if (canPlacePiece(pieceData, r, c)) { canPlaceThisPiece = true; break; } } if (canPlaceThisPiece) break; } if (canPlaceThisPiece) { pElement.classList.remove('disabled'); pElement.draggable = true; } else { pElement.classList.add('disabled'); pElement.draggable = false; } });
@@ -330,20 +314,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // ФУНКЦИИ showPieceGhost и hidePieceGhost УДАЛЕНЫ
 
     // --- Leaderboard Functions ---
-    async function fetchLeaderboard() { /* ... без изменений ... */
-        try { const response = await fetch(`${API_BASE_URL}/leaderboard/global?limit=${LEADERBOARD_LIMIT}`); if (!response.ok) throw new Error(`Ошибка сервера при загрузке лидеров: ${response.status} ${response.statusText}`); return await response.json(); } catch (error) { console.error("Ошибка загрузки таблицы лидеров:", error); return null; }
-    }
-    async function displayLeaderboard(data) { /* ... без изменений ... */
-        leaderboardListElement.innerHTML = ''; if (!data) { leaderboardListElement.innerHTML = '<p class="leaderboard-error">Не удалось загрузить таблицу лидеров. Попробуйте позже.</p>'; return; } if (data.length === 0) { leaderboardListElement.innerHTML = '<p class="leaderboard-empty">В таблице лидеров пока пусто!</p>'; return; } data.forEach((user, index) => { const entryDiv = document.createElement('div'); entryDiv.classList.add('leaderboard-entry'); let rankDisplay; switch (index) { case 0: rankDisplay = '🥇'; break; case 1: rankDisplay = '🥈'; break; case 2: rankDisplay = '🥉'; break; default: rankDisplay = `${index + 1}.`; } const safeUsername = user.username?.replace(/</g, "<")?.replace(/>/g, ">") || `User ${user.userId?.toString().slice(-4) || '???'}`; entryDiv.innerHTML = `<span class="rank">${rankDisplay}</span><span class="name" title="${safeUsername}">${safeUsername}</span><span class="score">${user.highScore}</span>`; leaderboardListElement.appendChild(entryDiv); });
-    }
-    async function showLeaderboard() { /* ... без изменений ... */
-        leaderboardListElement.innerHTML = '<p class="leaderboard-loading">Загрузка таблицы лидеров...</p>'; leaderboardModal.classList.remove('hidden'); const leaderboardData = await fetchLeaderboard(); displayLeaderboard(leaderboardData);
-    }
-    function hideLeaderboard() { /* ... без изменений ... */
-        leaderboardModal.classList.add('hidden');
-    }
-
-    // --- НОВЫЕ: Settings Functions ---
     function showSettings() {
         console.log("Открытие настроек...");
         // Убедимся, что чекбокс отражает текущее состояние isSoundEnabled
