@@ -1,24 +1,12 @@
-
 {
-  "name": "blockblast-backend", 
-  "version": "1.0.0",
-  "description": "Backend for BlockBlast Telegram Web App", 
-  "main": "server.js", 
+  "name": "blockblast-backend",
+  "version": "2.0.0",
+  "private": true,
+  "main": "server.js",
   "scripts": {
-    "start": "node server.js", 
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js"
   },
-  "keywords": [
-    "telegram",
-    "web-app",
-    "game",
-    "backend"
-  ], 
-  "author": "", 
-  "license": "ISC",
-  "dependencies": {
-    "body-parser": "^1.20.2",
-    "cors": "^2.8.5",
-    "express": "^4.18.2" 
+  "engines": {
+    "node": ">=20"
   }
 }
